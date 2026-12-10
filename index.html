@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PT Log">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4f1ea">
+<meta name="color-scheme" content="light">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>PT Log</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f4f1ea;
+  --card: #ffffff;
+  --ink: #1d2320;
+  --muted: #5f6b65;
+  --line: #ddd7cb;
+  --accent: #2f7a5b;
+  --accent-soft: #e2f0e8;
+  --warn: #b4472e;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body {
+  font: 19px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  padding: env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));
+  min-height: 100vh;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+main { padding: 12px 16px 24px; max-width: 640px; margin: 0 auto; }
+h1 { font-size: 30px; margin: 8px 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 21px; margin: 26px 0 10px; }
+.muted { color: var(--muted); }
+
+.banner {
+  background: #fff6dc; border: 1px solid #e8d49a; border-radius: 14px;
+  padding: 12px 14px; margin: 8px 0 4px; font-size: 17px;
+}
+
+.daybar { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.daybar .label { flex: 1; text-align: center; min-width: 0; }
+.daybar .label b { display: block; font-size: 22px; }
+.daybar .label span { font-size: 16px; color: var(--muted); }
+.arrow {
+  width: 52px; height: 52px; border-radius: 26px; border: 1px solid var(--line);
+  background: var(--card); font-size: 26px; line-height: 1; flex: none;
+}
+.arrow:disabled { opacity: .3; }
+.todaylink { display: block; margin: 0 auto 6px; background: none; border: 0; color: var(--accent); font-size: 17px; text-decoration: underline; }
+
+.ex {
+  display: flex; align-items: stretch; width: 100%;
+  background: var(--card); border: 2px solid var(--line); border-radius: 16px;
+  margin: 0 0 10px; overflow: hidden;
+}
+.ex .open {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left;
+  background: none; border: 0; padding: 10px 6px 10px 10px;
+}
+.ex .open img { width: 72px; height: 72px; flex: none; border-radius: 10px; object-fit: cover; background: #fff; border: 1px solid var(--line); }
+.ex .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ex .name b { display: block; font-size: 20px; }
+.ex .name span { display: block; color: var(--muted); font-size: 17px; }
+.ex .name i { display: block; font-style: normal; color: var(--accent); font-size: 16px; font-weight: 600; margin-top: 2px; }
+.ex .box {
+  flex: none; width: 76px; border: 0; border-left: 2px solid var(--line); background: none;
+  display: grid; place-items: center; font-size: 34px; color: var(--accent); font-weight: 700;
+  position: relative;
+}
+.ex:not(.done) .box { color: transparent; }
+.ex .box::after {
+  content: ''; position: absolute; width: 42px; height: 42px; border-radius: 12px;
+  border: 3px solid var(--line); top: 50%; left: 50%; transform: translate(-50%, -50%);
+}
+.ex.done { border-color: var(--accent); background: var(--accent-soft); }
+.ex.done .box { background: var(--accent); color: #fff; border-left-color: var(--accent); }
+.ex.done .box::after { border-color: transparent; }
+
+.backbtn { background: none; border: 0; color: var(--accent); font-size: 19px; font-weight: 600; padding: 10px 0; }
+.howimg { display: block; width: 100%; border-radius: 16px; border: 1px solid var(--line); background: #fff; margin: 6px 0 10px; }
+.dose { font-size: 20px; font-weight: 600; margin: 4px 0 6px; }
+.steps { padding-left: 1.4em; margin: 8px 0 16px; }
+.steps li { margin: 0 0 12px; font-size: 20px; line-height: 1.4; }
+.steps li::marker { font-weight: 700; color: var(--accent); }
+.big.undo { background: var(--card); color: var(--accent); border: 2px solid var(--accent); }
+.rounds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 14px; }
+.rounds button {
+  border: 2px solid var(--line); background: var(--card); border-radius: 14px; padding: 10px 4px;
+  font-size: 18px; font-weight: 600; line-height: 1.2;
+}
+.rounds button small { display: block; font-weight: 400; font-size: 15px; color: var(--muted); }
+.rounds button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rounds button.full small { color: var(--accent); font-weight: 600; }
+.progress { font-size: 17px; color: var(--muted); margin: 0 0 12px; text-align: center; }
+
+.pain { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.pain button {
+  height: 52px; border-radius: 12px; border: 2px solid var(--line); background: var(--card);
+  font-size: 21px; font-weight: 600;
+}
+.pain button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.painends { display: flex; justify-content: space-between; font-size: 15px; color: var(--muted); margin-top: 6px; }
+
+textarea, input[type=text], input[type=number], select {
+  width: 100%; border: 2px solid var(--line); border-radius: 12px; background: var(--card);
+  padding: 12px; font-size: 19px;
+}
+textarea { min-height: 96px; resize: vertical; }
+
+.big {
+  display: block; width: 100%; padding: 16px; border-radius: 14px; border: 0;
+  background: var(--accent); color: #fff; font-size: 20px; font-weight: 600; margin: 10px 0;
+}
+.plain {
+  display: block; width: 100%; padding: 14px; border-radius: 14px; border: 2px solid var(--line);
+  background: var(--card); font-size: 19px; margin: 10px 0;
+}
+.danger { color: var(--warn); }
+
+.week { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 6px 14px 12px; margin: 0 0 14px; }
+.week h3 { font-size: 18px; margin: 10px 0 6px; }
+.drow { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.drow:first-of-type { border-top: 0; }
+.drow .d { width: 92px; flex: none; font-weight: 600; }
+.drow .info { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 17px; }
+.drow .note { color: var(--muted); display: block; }
+.drow button { background: none; border: 0; color: var(--accent); font-size: 17px; text-decoration: underline; padding: 0; }
+
+.erow { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 0 0 10px; }
+.erow .top { display: flex; gap: 8px; align-items: center; }
+.erow .top b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 20px; }
+.erow .sub { color: var(--muted); font-size: 17px; }
+.mini { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 20px; flex: none; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+label { display: block; font-size: 16px; color: var(--muted); margin: 12px 0 4px; }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; }
+
+nav {
+  position: fixed; left: 0; right: 0; bottom: 0; display: flex;
+  background: rgba(255,255,255,.96); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+nav button {
+  flex: 1; height: 68px; border: 0; background: none; font-size: 18px; color: var(--muted); font-weight: 600;
+}
+nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+.hide { display: none !important; }
+.toast {
+  position: fixed; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom));
+  background: var(--ink); color: #fff; border-radius: 12px; padding: 12px 16px; text-align: center;
+  font-size: 17px;
+}
+</style>
+</head>
+<body>
+<main>
+  <div id="installTip" class="banner hide">To keep your log: tap <b>Share</b> <span aria-hidden="true">&#x2191;</span>, then <b>Add to Home Screen</b>. Always open it from that icon.</div>
+
+  <!-- TODAY -->
+  <section id="v-today">
+    <div class="daybar">
+      <button class="arrow" id="prevDay" aria-label="Previous day">&#x2039;</button>
+      <div class="label"><b id="dayName"></b><span id="dayDate"></span></div>
+      <button class="arrow" id="nextDay" aria-label="Next day">&#x203A;</button>
+    </div>
+    <button class="todaylink hide" id="goToday">Back to today</button>
+    <div class="rounds" id="rounds"></div>
+
+    <div id="exList"></div>
+    <div class="progress" id="progress"></div>
+    <div id="noEx" class="banner hide">No exercises yet. Tap <b>Exercises</b> below to add them.</div>
+
+    <h2>Pain today</h2>
+    <div class="pain" id="pain"></div>
+    <div class="painends"><span>0 = none</span><span>10 = worst</span></div>
+
+    <h2>Notes</h2>
+    <textarea id="note" placeholder="How did it go?"></textarea>
+  </section>
+
+  <!-- HOW-TO -->
+  <section id="v-how" class="hide">
+    <button class="backbtn" id="howBack">&#x2039; Back</button>
+    <div id="howBody"></div>
+    <button class="big" id="howDone"></button>
+    <button class="plain" onclick="document.getElementById('howBack').click()">Back to the list</button>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="v-history" class="hide">
+    <h1>History</h1>
+    <div id="weeks"></div>
+  </section>
+
+  <!-- EXERCISES -->
+  <section id="v-exercises" class="hide">
+    <h1>Exercises</h1>
+    <div id="exEdit"></div>
+
+    <h2 id="formTitle">Add an exercise</h2>
+    <label for="fName">Name</label>
+    <input type="text" id="fName" placeholder="e.g. Shoulder rolls" autocomplete="off">
+    <label for="fDose">How much</label>
+    <input type="text" id="fDose" placeholder="e.g. 10 times, hold 10 sec" autocomplete="off">
+    <label for="fHow">How to do it (optional)</label>
+    <input type="text" id="fHow" placeholder="e.g. Sitting, squeeze shoulder blades" autocomplete="off">
+    <label for="fTimes">Times per day</label>
+    <input type="number" id="fTimes" inputmode="numeric" min="1" max="3" placeholder="3">
+    <button class="big" id="saveEx">Add exercise</button>
+    <button class="plain hide" id="cancelEdit">Cancel</button>
+  </section>
+</main>
+
+<nav>
+  <button data-v="today" class="on">Today</button>
+  <button data-v="history">History</button>
+  <button data-v="exercises">Exercises</button>
+</nav>
+<div class="toast hide" id="toast"></div>
+
+<script>
+(function () {
+  var KEY = 'ptlog.v2';
+  var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var ROUND = ['1st', '2nd', '3rd'];
+
+  // Starter exercise list
+  var STARTER = [
+    ['Belly breathing', '10 times', 'Reclined on a wedge, hands on belly. In through nose, out through mouth.', 3],
+    ['Shoulder shrugs', '10 times, hold 1-2 sec', 'Squeeze shoulders up toward ears, then relax.', 3],
+    ['Shoulder blade squeeze', '10 times, hold 10 sec', 'Sitting, arms at sides. Pinch shoulder blades together.', 3],
+    ['Elbows-in rotation', '10 times, hold 10 sec', 'Elbows bent 90° at sides. Pinch blades, rotate forearms out.', 3],
+    ['Arms out and overhead (lying)', '10 times', 'On your back. Arms out to the side, then overhead as far as comfortable.', 3],
+    ['Corner chest stretch', 'Hold 30 sec, 3 times at each height', 'Hands on the walls below, at, then above shoulder height. Lean in.', 1],
+    ['Reclined arm raise', '10 times each arm, hold 1-2 sec', 'Reclined on a wedge. Raise one arm over your head, then lower.', 3],
+    ['Arm slides overhead (lying)', '10 times', 'On your back, arms straight. Slide them up above your head.', 3],
+    ['Ceiling punches', '10 times', 'On your back, arms at shoulder height. Punch slowly up to the ceiling.', 3],
+    ['Wall washcloth slide', '10 times each side', 'Washcloth on the wall, elbow straight. Slide up and down, then turn sideways.', 3],
+    ['Smile hold', '10 times, hold 10 sec', 'Turn the corners of your mouth up into a smile.', 3],
+    ['Jaw forward', '10 times, hold 10 sec', 'Move your lower jaw forward, then slowly back.', 3],
+    ['Jaw side to side', '10 times each way, hold 10 sec', 'Lower jaw to the right, center, then to the left.', 3],
+    ['Head turns', '10 times each way, hold 10 sec', 'Sitting tall. Look over your right shoulder, then your left.', 3],
+    ['Ear to shoulder', '10 times each side, hold 10 sec', 'Face forward. Tip your right ear toward your shoulder, then the left.', 3]
+  ];
+
+
+  // Step-by-step instructions; img/NN.jpg drawings
+  var GUIDE = {
+    '01': ['Lie on your back in a reclined position using a wedge or pillows.', 'Place your hands on your belly.', 'Inhale slowly through your nose, allowing your stomach to rise.', 'Exhale slowly through your mouth, letting your stomach fall.', 'Repeat 10 times, 3 times a day.'],
+    '02': ['Sit or stand with your head upright, shoulders relaxed and arms at your side.', 'Lift and squeeze your shoulders upward toward your ears.', 'Hold for 1 to 2 seconds, then relax your shoulders back to the starting position.', 'Repeat 10 times, 3 times a day.'],
+    '03': ['Sit on a chair with your feet flat on the floor and arms at your side.', 'Pinch your shoulder blades together.', 'Hold this position for 10 seconds.', 'Relax your shoulders back to the starting position.', 'Repeat 10 times, 3 times a day.'],
+    '04': ['Sit on a chair with your feet flat on the floor.', 'Bend your elbows to 90 degrees, keeping your upper arms close to your body.', 'Pinch your shoulder blades together as you rotate your forearms away from your body.', 'Hold for 10 seconds.', 'Repeat 10 times, 3 times a day.'],
+    '05': ['Lie on your back.', 'Move your arms out to the side and then overhead as far as is comfortable.', 'Slowly return your arms to the starting position at your sides.', 'Repeat 10 times, 3 times a day.'],
+    '06': ['Stand in a corner of a room, about 1 to 2 feet from the wall.', 'Place your hands on the wall for support.', 'Place your hands below shoulder height. Lean into the corner until you feel a stretch across your chest. Hold for 30 seconds. Repeat 3 times.', 'Repeat the stretch with your hands at shoulder height.', 'Repeat the stretch with your hands above shoulder height.'],
+    '07': ['Lie on your back in a reclined position using a wedge or pillows.', 'Raise your arm slowly over your head as far as it is comfortable.', 'Hold this position for 1 to 2 seconds, then slowly lower your arm back to the starting position.', 'Repeat with your other arm.', 'Repeat 10 times for each arm, 3 times a day.'],
+    '08': ['Lie on your back with your arms at your side.', 'Keep your arms, elbows and wrists straight.', 'Slide your arms upward above your head.', 'Return your arms to the starting position.', 'Repeat 10 times, 3 times a day.'],
+    '09': ['Lie on your back.', 'Raise your arms to shoulder height with your palms facing each other.', 'Extend your arm fully and slowly punch your hands up toward the ceiling.', 'Lower your arms back to shoulder height.', 'Repeat 10 times, 3 times a day.'],
+    '10': ['Stand facing a wall with your feet shoulder-width apart.', 'Hold a washcloth against the wall with your right hand. Keep your elbow straight.', 'Slowly slide the washcloth up and down as high as you comfortably can.', 'Turn your body to the side and repeat using your right arm.', 'Go back to the starting position. Switch the washcloth to your left hand and repeat the motion.', 'Turn your body to the side and repeat using your left arm.', 'Repeat 10 times for each side, 3 times a day.'],
+    '11': ['Turn the corners of your mouth up into a smile.', 'Hold for 10 seconds.', 'Relax your face back to a resting position.', 'Repeat 10 times, 3 times a day.'],
+    '12': ['Move your lower jaw forward.', 'Hold for 10 seconds, then slowly return to the center.', 'Repeat 10 times, 3 times a day.'],
+    '13': ['Move your lower jaw to the right.', 'Hold for 10 seconds, then slowly return to the center.', 'Move your lower jaw to the left.', 'Hold for 10 seconds, then slowly return to the center.', 'Repeat 10 times in each direction, 3 times a day.'],
+    '14': ['Sit on a chair keeping your back straight, shoulders relaxed and feet flat on the floor.', 'Turn your head to look over your right shoulder, without moving your body.', 'Hold for 10 seconds and return to center.', 'Repeat to the opposite side and hold for 10 seconds.', 'Repeat 10 times in each direction, 3 times a day.'],
+    '15': ['Sit on a chair keeping your back straight, shoulders relaxed and feet flat on the floor.', 'Keep your face forward. Slowly tip your right ear towards your right shoulder.', 'Hold for 10 seconds, then return to the center.', 'Repeat on the left side and hold for 10 seconds.', 'Repeat 10 times on each side, 3 times a day.']
+  };
+  function refOf(i) { return String(i + 1).padStart(2, '0'); }
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.exercises && s.days) return s; } catch (e) {}
+    return { exercises: STARTER.map(function (x, i) { return { id: uid(), ref: refOf(i), name: x[0], dose: x[1], how: x[2], times: x[3] }; }), days: {} };
+  }
+  var state = load();
+  state.exercises.forEach(function (e) {
+    if (e.ref) return;
+    STARTER.forEach(function (x, i) { if (x[0] === e.name) e.ref = refOf(i); });
+  });
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Could not save on this phone.'); }
+  }
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]; }); }
+  function key(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+  function fromKey(k) { var p = k.split('-'); return new Date(+p[0], +p[1]-1, +p[2]); }
+  function addDays(d, n) { var x = new Date(d); x.setDate(x.getDate()+n); return x; }
+  function today() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function nice(d) { return MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(); }
+  function timesOf(e) { return Math.min(3, Math.max(1, e.times || 1)); }
+
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.remove('hide');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.add('hide'); }, 1800);
+  }
+
+  var standalone = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) $('installTip').classList.remove('hide');
+
+  // ---------- Today ----------
+  var cur = today(), round = null;
+  function dayRec(k, create) {
+    var r = state.days[k];
+    if (!r && create) r = state.days[k] = { done: {}, pain: null, note: '' };
+    return r;
+  }
+  function cleanup(k) {
+    var r = state.days[k]; if (!r) return;
+    Object.keys(r.done).forEach(function (id) { if (!r.done[id].r.length) delete r.done[id]; });
+    if (!Object.keys(r.done).length && r.pain == null && !r.note) delete state.days[k];
+  }
+  function inRound(r, id, n) { return !!(r && r.done[id] && r.done[id].r.indexOf(n) >= 0); }
+  function roundList(n) { return state.exercises.filter(function (e) { return timesOf(e) >= n; }); }
+  function roundDone(r, n) { return roundList(n).filter(function (e) { return inRound(r, e.id, n); }).length; }
+  function maxRounds() { return state.exercises.reduce(function (m, e) { return Math.max(m, timesOf(e)); }, 1); }
+
+  function renderToday() {
+    var k = key(cur), r = dayRec(k), isToday = k === key(today()), R = maxRounds();
+    $('dayName').textContent = isToday ? 'Today' : DAYS[cur.getDay()];
+    $('dayDate').textContent = (isToday ? DAYS[cur.getDay()] + ', ' : '') + nice(cur);
+    $('nextDay').disabled = isToday;
+    $('goToday').classList.toggle('hide', isToday);
+
+    if (round == null || round > R) {
+      round = 1;
+      for (var i = 1; i <= R; i++) { if (roundDone(r, i) < roundList(i).length) { round = i; break; } }
+    }
+    var rb = '';
+    for (var n = 1; n <= R; n++) {
+      var d = roundDone(r, n), t = roundList(n).length, full = t && d >= t;
+      rb += '<button data-r="' + n + '" class="' + (n === round ? 'on ' : '') + (full ? 'full' : '') + '">' +
+        ROUND[n-1] + ' round<small>' + (full ? '&#x2713; done' : d + ' of ' + t) + '</small></button>';
+    }
+    $('rounds').innerHTML = rb;
+    $('rounds').classList.toggle('hide', R < 2 || !state.exercises.length);
+
+    var html = '';
+    roundList(round).forEach(function (e) {
+      var on = inRound(r, e.id, round);
+      var g = e.ref && GUIDE[e.ref];
+      html += '<div class="ex' + (on ? ' done' : '') + '">' +
+        '<button class="open" data-how="' + e.id + '">' +
+        (g ? '<img src="img/' + e.ref + '.jpg" alt="" loading="lazy" onerror="this.remove()">' : '') +
+        '<div class="name"><b>' + esc(e.name) + '</b><span>' + esc(e.dose) + '</span>' +
+        '<i>How to do it &#x203A;</i></div></button>' +
+        '<button class="box" data-id="' + e.id + '" aria-label="Done">' + (on ? '&#x2713;' : '') + '</button></div>';
+    });
+    $('exList').innerHTML = html;
+    $('noEx').classList.toggle('hide', state.exercises.length > 0);
+    var dn = roundDone(r, round), tn = roundList(round).length;
+    $('progress').textContent = tn ? (dn >= tn ? 'Round done. Nice work.' : dn + ' of ' + tn + ' done') : '';
+
+    var p = '';
+    for (var j = 0; j <= 10; j++) p += '<button data-p="' + j + '"' + (r && r.pain === j ? ' class="on"' : '') + '>' + j + '</button>';
+    $('pain').innerHTML = p;
+    if (document.activeElement !== $('note')) $('note').value = (r && r.note) || '';
+  }
+
+  $('rounds').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    round = +b.dataset.r; renderToday();
+  });
+  $('exList').addEventListener('click', function (ev) {
+    var o = ev.target.closest('[data-how]');
+    if (o) { openHow(o.dataset.how); return; }
+    var b = ev.target.closest('button.box'); if (!b) return;
+    toggle(b.dataset.id);
+  });
+  function toggle(id) {
+    var e = state.exercises.find(function (x) { return x.id === id; }); if (!e) return;
+    var k = key(cur), r = dayRec(k, true);
+    var rec = r.done[e.id] || (r.done[e.id] = { name: e.name, times: timesOf(e), r: [] });
+    rec.name = e.name; rec.times = timesOf(e);
+    var i = rec.r.indexOf(round);
+    if (i >= 0) rec.r.splice(i, 1); else rec.r.push(round);
+    cleanup(k); save();
+    var wasFull = roundDone(r, round) >= roundList(round).length;
+    renderToday();
+    if (wasFull && i < 0) toast(ROUND[round-1] + ' round done.');
+  }
+
+  // ---------- How-to ----------
+  var howId = null, howScroll = 0;
+  function openHow(id) {
+    howId = id; howScroll = window.scrollY;
+    renderHow();
+    ['today','history','exercises'].forEach(function (n) { $('v-' + n).classList.add('hide'); });
+    $('v-how').classList.remove('hide');
+    window.scrollTo(0, 0);
+  }
+  function renderHow() {
+    var e = state.exercises.find(function (x) { return x.id === howId; }); if (!e) return;
+    var g = e.ref && GUIDE[e.ref], r = dayRec(key(cur)), on = inRound(r, e.id, round);
+    var steps = g ? g : (e.how ? [e.how] : []);
+    $('howBody').innerHTML =
+      '<h1>' + esc(e.name) + '</h1>' +
+      (g ? '<img class="howimg" src="img/' + e.ref + '.jpg" alt="Drawing of ' + esc(e.name) + '">' : '') +
+      '<p class="dose">' + esc(e.dose) + '</p>' +
+      (steps.length ? '<ol class="steps">' + steps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>' : '');
+    var label = maxRounds() > 1 ? ROUND[round-1] + ' round' : 'today';
+    $('howDone').textContent = on ? '\u2713 Done for ' + label + ' (tap to undo)' : 'Mark done for ' + label;
+    $('howDone').classList.toggle('undo', on);
+  }
+  $('howDone').onclick = function () { toggle(howId); renderHow(); };
+  $('howBack').onclick = function () {
+    $('v-how').classList.add('hide'); $('v-today').classList.remove('hide');
+    renderToday(); window.scrollTo(0, howScroll);
+  };
+  $('pain').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    var k = key(cur), r = dayRec(k, true), v = +b.dataset.p;
+    r.pain = r.pain === v ? null : v;
+    cleanup(k); save(); renderToday();
+  });
+  $('note').addEventListener('input', function () {
+    var k = key(cur), r = dayRec(k, true); r.note = this.value; cleanup(k); save();
+  });
+  function goDay(d) { cur = d; round = null; renderToday(); }
+  $('prevDay').onclick = function () { goDay(addDays(cur, -1)); };
+  $('nextDay').onclick = function () { if (key(cur) !== key(today())) goDay(addDays(cur, 1)); };
+  $('goToday').onclick = function () { goDay(today()); };
+
+  // ---------- History ----------
+  function weekStart(d) { return addDays(d, -d.getDay()); }
+  function summary(k) {
+    var r = state.days[k], done = 0, total = 0, missed = [];
+    // judge the day by the list as it is now, plus anything logged that has since been removed
+    var ids = {};
+    state.exercises.forEach(function (e) {
+      ids[e.id] = 1; var t = timesOf(e), n = r.done[e.id] ? r.done[e.id].r.length : 0;
+      total += t; done += Math.min(n, t);
+      if (n < t) missed.push(e.name + (t > 1 ? ' (' + n + ' of ' + t + ')' : ''));
+    });
+    Object.keys(r.done).forEach(function (id) { if (!ids[id]) { var v = r.done[id]; total += v.times; done += v.r.length; } });
+    return { d: fromKey(k), done: done, total: total, missed: missed, pain: r.pain, note: r.note };
+  }
+  function weekText(ws) {
+    var lines = ['PT log, week of ' + nice(ws)];
+    for (var i = 0; i < 7; i++) {
+      var k = key(addDays(ws, i)); if (!state.days[k]) continue;
+      var S = summary(k);
+      lines.push('');
+      lines.push(DAYS[S.d.getDay()] + ' ' + (S.d.getMonth()+1) + '/' + S.d.getDate() + ': ' + S.done + ' of ' + S.total + ' done' +
+        (S.pain != null ? ', pain ' + S.pain + '/10' : ''));
+      if (S.missed.length && S.done) lines.push('Missed: ' + S.missed.join(', '));
+      if (S.note) lines.push('Note: ' + S.note);
+    }
+    return lines.join('\n');
+  }
+  function renderHistory() {
+    var keys = Object.keys(state.days).sort().reverse();
+    if (!keys.length) { $('weeks').innerHTML = '<p class="muted">Nothing logged yet.</p>'; return; }
+    var weeks = {}, order = [];
+    keys.forEach(function (k) {
+      var ws = key(weekStart(fromKey(k)));
+      if (!weeks[ws]) { weeks[ws] = []; order.push(ws); }
+      weeks[ws].push(k);
+    });
+    var html = '';
+    order.forEach(function (ws) {
+      html += '<div class="week"><h3>Week of ' + nice(fromKey(ws)) + '</h3>';
+      weeks[ws].forEach(function (k) {
+        var S = summary(k);
+        html += '<div class="drow"><div class="d">' + DAYS[S.d.getDay()].slice(0,3) + ' ' + (S.d.getMonth()+1) + '/' + S.d.getDate() + '</div>' +
+          '<div class="info">' + S.done + ' of ' + S.total + ' done' +
+          (S.pain != null ? ' &middot; pain ' + S.pain : '') +
+          (S.note ? '<span class="note">' + esc(S.note) + '</span>' : '') +
+          '</div><button data-open="' + k + '">Open</button></div>';
+      });
+      html += '<button class="plain" data-share="' + ws + '">Send this week</button></div>';
+    });
+    $('weeks').innerHTML = html;
+  }
+  $('weeks').addEventListener('click', function (ev) {
+    var o = ev.target.closest('[data-open]');
+    if (o) { cur = fromKey(o.dataset.open); round = null; show('today'); return; }
+    var s = ev.target.closest('[data-share]');
+    if (s) shareText(weekText(fromKey(s.dataset.share)));
+  });
+  function shareText(text) {
+    if (navigator.share) { navigator.share({ text: text }).catch(function () {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Copied. Paste it into a text.'); });
+  }
+
+  // ---------- Exercises ----------
+  var editing = null;
+  function renderExercises() {
+    var html = '', L = state.exercises.length;
+    state.exercises.forEach(function (e, i) {
+      var t = timesOf(e);
+      html += '<div class="erow"><div class="top"><b>' + esc(e.name) + '</b>' +
+        '<button class="mini" data-up="' + i + '" aria-label="Move up"' + (i === 0 ? ' disabled style="opacity:.3"' : '') + '>&#x2191;</button>' +
+        '<button class="mini" data-down="' + i + '" aria-label="Move down"' + (i === L-1 ? ' disabled style="opacity:.3"' : '') + '>&#x2193;</button></div>' +
+        '<div class="sub">' + esc(e.dose) + (e.dose ? ' &middot; ' : '') + (t === 1 ? 'once a day' : t + ' times a day') + '</div>' +
+        '<div class="row"><button class="plain" data-edit="' + e.id + '">Edit</button><button class="plain danger" data-del="' + e.id + '">Remove</button></div></div>';
+    });
+    $('exEdit').innerHTML = html;
+  }
+  function resetForm() {
+    editing = null;
+    $('fName').value = ''; $('fDose').value = ''; $('fHow').value = ''; $('fTimes').value = '';
+    $('formTitle').textContent = 'Add an exercise'; $('saveEx').textContent = 'Add exercise';
+    $('cancelEdit').classList.add('hide');
+  }
+  $('exEdit').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    var list = state.exercises;
+    if (b.dataset.up) { var i = +b.dataset.up; list.splice(i-1, 0, list.splice(i, 1)[0]); }
+    else if (b.dataset.down) { var j = +b.dataset.down; list.splice(j+1, 0, list.splice(j, 1)[0]); }
+    else if (b.dataset.edit) {
+      var e = list.find(function (x) { return x.id === b.dataset.edit; });
+      editing = e.id;
+      $('fName').value = e.name; $('fDose').value = e.dose || ''; $('fHow').value = e.how || ''; $('fTimes').value = timesOf(e);
+      $('formTitle').textContent = 'Edit exercise'; $('saveEx').textContent = 'Save changes';
+      $('cancelEdit').classList.remove('hide');
+      $('fName').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    else if (b.dataset.del) {
+      var d = list.find(function (x) { return x.id === b.dataset.del; });
+      if (!confirm('Remove "' + d.name + '"?')) return;
+      state.exercises = list.filter(function (x) { return x.id !== d.id; });
+      if (editing === d.id) resetForm();
+    }
+    save(); renderExercises();
+  });
+  $('saveEx').onclick = function () {
+    var name = $('fName').value.trim();
+    if (!name) { toast('Type a name first.'); $('fName').focus(); return; }
+    var data = { name: name, dose: $('fDose').value.trim(), how: $('fHow').value.trim(), times: Math.min(3, Math.max(1, +$('fTimes').value || 3)) };
+    if (editing) { Object.assign(state.exercises.find(function (x) { return x.id === editing; }), data); toast('Saved.'); }
+    else { data.id = uid(); state.exercises.push(data); toast('Added.'); }
+    save(); resetForm(); renderExercises();
+  };
+  $('cancelEdit').onclick = resetForm;
+
+  // ---------- Nav ----------
+  function show(v) {
+    $('v-how').classList.add('hide');
+    ['today','history','exercises'].forEach(function (n) { $('v-' + n).classList.toggle('hide', n !== v); });
+    document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
+    if (v === 'today') renderToday();
+    if (v === 'history') renderHistory();
+    if (v === 'exercises') { resetForm(); renderExercises(); }
+    window.scrollTo(0, 0);
+  }
+  document.querySelector('nav').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (b) show(b.dataset.v);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || $('v-today').classList.contains('hide')) return;
+    if (key(cur) !== key(today()) && $('goToday').classList.contains('hide')) { cur = today(); round = null; }
+    renderToday();
+  });
+
+  save();
+  show('today');
+})();
+</script>
+</body>
+</html>
