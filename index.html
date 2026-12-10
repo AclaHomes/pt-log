@@ -241,10 +241,10 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
     ['Shoulder shrugs', '10 times, hold 1-2 sec', 'Squeeze shoulders up toward ears, then relax.', 3],
     ['Shoulder blade squeeze', '10 times, hold 10 sec', 'Sitting, arms at sides. Pinch shoulder blades together.', 3],
     ['Elbows-in rotation', '10 times, hold 10 sec', 'Elbows bent 90° at sides. Pinch blades, rotate forearms out.', 3],
-    ['Arms out and overhead (lying)', '10 times', 'On your back. Arms out to the side, then overhead as far as comfortable.', 3],
+    ['Goalpost arms overhead (lying)', '10 times', 'On your back, elbows bent like a goalpost. Slide arms overhead as far as comfortable.', 3],
     ['Corner chest stretch', 'Hold 30 sec, 3 times at each height', 'Hands on the walls below, at, then above shoulder height. Lean in.', 1],
     ['Reclined arm raise', '10 times each arm, hold 1-2 sec', 'Reclined on a wedge. Raise one arm over your head, then lower.', 3],
-    ['Arm slides overhead (lying)', '10 times', 'On your back, arms straight. Slide them up above your head.', 3],
+    ['Snow angel arms (lying)', '10 times', 'On your back, arms straight. Slide them out and up above your head.', 3],
     ['Ceiling punches', '10 times', 'On your back, arms at shoulder height. Punch slowly up to the ceiling.', 3],
     ['Wall washcloth slide', '10 times each side', 'Washcloth on the wall, elbow straight. Slide up and down, then turn sideways.', 3],
     ['Smile hold', '10 times, hold 10 sec', 'Turn the corners of your mouth up into a smile.', 3],
@@ -282,9 +282,18 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
   }
   var STARTER_V = 1;  // bump when STARTER gains exercises; new refs get added to saved lists
   var state = load();
+  // 12/10: two look-alike names renamed; update saved lists that still carry the old name
+  var RENAMED = { '05': ['Arms out and overhead (lying)', 'On your back. Arms out to the side, then overhead as far as comfortable.'],
+                  '08': ['Arm slides overhead (lying)', 'On your back, arms straight. Slide them up above your head.'] };
   state.exercises.forEach(function (e) {
     if (e.ref) return;
-    STARTER.forEach(function (x, i) { if (x[0] === e.name) e.ref = refOf(i); });
+    STARTER.forEach(function (x, i) { var r = refOf(i); if (x[0] === e.name || (RENAMED[r] && RENAMED[r][0] === e.name)) e.ref = r; });
+  });
+  state.exercises.forEach(function (e) {
+    var old = RENAMED[e.ref], x = e.ref && STARTER[parseInt(e.ref, 10) - 1];
+    if (!old || !x) return;
+    if (e.name === old[0]) e.name = x[0];
+    if (e.how === old[1]) e.how = x[2];
   });
   if ((state.sv || 0) < STARTER_V) {
     STARTER.forEach(function (x, i) {
