@@ -251,7 +251,12 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
     ['Jaw forward', '10 times, hold 10 sec', 'Move your lower jaw forward, then slowly back.', 3],
     ['Jaw side to side', '10 times each way, hold 10 sec', 'Lower jaw to the right, center, then to the left.', 3],
     ['Head turns', '10 times each way, hold 10 sec', 'Sitting tall. Look over your right shoulder, then your left.', 3],
-    ['Ear to shoulder', '10 times each side, hold 10 sec', 'Face forward. Tip your right ear toward your shoulder, then the left.', 3]
+    ['Ear to shoulder', '10 times each side, hold 10 sec', 'Face forward. Tip your right ear toward your shoulder, then the left.', 3],
+    ['Mendelsohn swallow', '10 times, hold 3 sec', 'Fingers on your Adam\u2019s apple. Swallow and squeeze to hold it up 3 seconds.', 3],
+    ['Jaw stretch', '10 times, hold 5 sec', 'Head back, mouth wide. Jaw forward, then up toward your nose with lips closed.', 3],
+    ['Supraglottic swallow', '10 times', 'Breathe in, hold it tight, swallow. Cough, then swallow again.', 3],
+    ['Effortful swallow', '10 times', 'Push your tongue hard against the roof of your mouth. Swallow hard.', 3],
+    ['Masako (tongue-hold swallow)', '10 times', 'Tongue out, held gently between lips or teeth. Swallow, then relax.', 3]
   ];
 
 
@@ -271,16 +276,21 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
     '12': ['Move your lower jaw forward.', 'Hold for 10 seconds, then slowly return to the center.', 'Repeat 10 times, 3 times a day.'],
     '13': ['Move your lower jaw to the right.', 'Hold for 10 seconds, then slowly return to the center.', 'Move your lower jaw to the left.', 'Hold for 10 seconds, then slowly return to the center.', 'Repeat 10 times in each direction, 3 times a day.'],
     '14': ['Sit on a chair keeping your back straight, shoulders relaxed and feet flat on the floor.', 'Turn your head to look over your right shoulder, without moving your body.', 'Hold for 10 seconds and return to center.', 'Repeat to the opposite side and hold for 10 seconds.', 'Repeat 10 times in each direction, 3 times a day.'],
-    '15': ['Sit on a chair keeping your back straight, shoulders relaxed and feet flat on the floor.', 'Keep your face forward. Slowly tip your right ear towards your right shoulder.', 'Hold for 10 seconds, then return to the center.', 'Repeat on the left side and hold for 10 seconds.', 'Repeat 10 times on each side, 3 times a day.']
+    '15': ['Sit on a chair keeping your back straight, shoulders relaxed and feet flat on the floor.', 'Keep your face forward. Slowly tip your right ear towards your right shoulder.', 'Hold for 10 seconds, then return to the center.', 'Repeat on the left side and hold for 10 seconds.', 'Repeat 10 times on each side, 3 times a day.'],
+    '16': ['Place your fingers over the bulge at the front of your throat. This is sometimes called the Adam\u2019s apple in males.', 'Swallow, and as you do, feel the area lift and lower.', 'Swallow again, and as you do, squeeze your throat muscles to hold the area up for 3 seconds.', 'Repeat step 3, 10 times, 3 times a day.'],
+    '17': ['Tilt your head back and open your mouth as wide as you can. Hold this position for 5 seconds.', 'While holding your head back, stick your jaw forward.', 'Still with your head back, move your jaw upward toward your nose and try to close your lips. You should feel a stretch along the front of your neck. Hold for 5 seconds.', 'Repeat steps 1 to 3, 10 times, 3 times a day.'],
+    '18': ['Prepare by breathing in through your nose. Then hold your breath tightly.', 'Keeping your breath held tight, swallow your saliva once.', 'Release your breath with a sharp cough or throat clear. Then swallow again.', 'Repeat steps 1 to 3, 10 times, 3 times a day.'],
+    '19': ['Push as hard as you can with your tongue against the roof of your mouth.', 'While holding your tongue in that position, swallow your saliva as hard as you can, squeezing all the muscles in your throat.', 'After your swallow, relax.', 'Repeat steps 1 to 3, 10 times, 3 times a day.'],
+    '20': ['Stick out your tongue and hold it gently between your lips or teeth.', 'Holding your tongue in this position, try to swallow your saliva.', 'After you swallow, relax.', 'Repeat steps 1 to 3, 10 times, 3 times a day.']
   };
   function refOf(i) { return String(i + 1).padStart(2, '0'); }
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function load() {
     try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.exercises && s.days) return s; } catch (e) {}
-    return { exercises: STARTER.map(function (x, i) { return { id: uid(), ref: refOf(i), name: x[0], dose: x[1], how: x[2], times: x[3] }; }), days: {}, sv: 1 };
+    return { exercises: STARTER.map(function (x, i) { return { id: uid(), ref: refOf(i), name: x[0], dose: x[1], how: x[2], times: x[3] }; }), days: {}, sv: STARTER_V };
   }
-  var STARTER_V = 1;  // bump when STARTER gains exercises; new refs get added to saved lists
+  var STARTER_V = 2;  // bump when STARTER gains exercises; new refs get added to saved lists
   var state = load();
   // 12/10: two look-alike names renamed; update saved lists that still carry the old name
   var RENAMED = { '05': ['Arms out and overhead (lying)', 'On your back. Arms out to the side, then overhead as far as comfortable.'],
