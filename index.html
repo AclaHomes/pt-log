@@ -153,6 +153,22 @@ nav button {
   flex: 1; height: 61px; border: 0; background: none; font-size: 16px; color: var(--muted); font-weight: 600;
 }
 nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+.stepper { display: flex; align-items: center; gap: 9px; margin: 9px 0 2px; }
+.stepper span { flex: 1; text-align: center; font-size: 17px; font-weight: 600; }
+.stepper button { width: 50px; height: 47px; border-radius: 11px; border: 2px solid var(--line); background: var(--bg); font-size: 24px; line-height: 1; flex: none; }
+.stepper button:disabled { opacity: .3; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.days button { height: 47px; border-radius: 11px; border: 2px solid var(--line); background: var(--card); font-size: 15px; font-weight: 600; padding: 0; color: var(--muted); }
+.days button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.jump { background: none; border: 0; color: var(--accent); font-size: 16px; text-decoration: underline; padding: 7px 0; margin: 0 0 7px; }
+.erow.gone { display: flex; align-items: center; gap: 11px; }
+.erow.gone div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.erow.gone .plain { width: auto; flex: none; margin: 0; padding: 11px 14px; color: var(--accent); font-weight: 600; }
+.veil { position: fixed; inset: 0; z-index: 10; background: rgba(29,35,32,.5); display: grid; place-items: center; padding: 22px; }
+.ask { background: var(--card); border-radius: 18px; padding: 20px; width: 100%; max-width: 400px; }
+.ask b { display: block; font-size: 20px; }
+.ask p { margin: 7px 0 13px; font-size: 17px; overflow-wrap: anywhere; }
+.big.red { background: var(--warn); }
 .copybox textarea { margin-top: 4px; font-size: 16px; }
 .hide { display: none !important; }
 .toast {
@@ -178,7 +194,7 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
 
     <div id="exList"></div>
     <div class="progress" id="progress"></div>
-    <div id="noEx" class="banner hide">No exercises yet. Tap <b>Exercises</b> below to add them.</div>
+    <div id="noEx" class="banner hide">No exercises yet. Tap <b>Settings</b> below to add them.</div>
 
     <h2>Pain today</h2>
     <div class="pain" id="pain"></div>
@@ -204,8 +220,20 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
 
   <!-- EXERCISES -->
   <section id="v-exercises" class="hide">
-    <h1>Exercises</h1>
+    <h1>Settings</h1>
+    <button class="jump hide" id="goneJump"></button>
+    <h2>How often, all exercises</h2>
+    <div class="erow"><div class="stepper">
+      <button id="allLess" aria-label="Fewer times a day">&#x2212;</button><span id="allTimes"></span><button id="allMore" aria-label="More times a day">+</button>
+    </div><button class="plain" id="allSet">Change all of them</button></div>
+
+    <h2>Your exercises</h2>
     <div id="exEdit"></div>
+
+    <div id="goneWrap" class="hide">
+      <h2>Deleted exercises</h2>
+      <div id="goneList"></div>
+    </div>
 
     <h2 id="formTitle">Add an exercise</h2>
     <label for="fName">Name</label>
@@ -215,7 +243,9 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
     <label for="fHow">How to do it (optional)</label>
     <input type="text" id="fHow" placeholder="e.g. Sitting, squeeze shoulder blades" autocomplete="off">
     <label for="fTimes">Times per day</label>
-    <input type="number" id="fTimes" inputmode="numeric" min="1" max="3" placeholder="3">
+    <input type="number" id="fTimes" inputmode="numeric" min="1" max="5" placeholder="3">
+    <label>Which days</label>
+    <div class="days" id="fDays"></div>
     <button class="big" id="saveEx">Add exercise</button>
     <button class="plain hide" id="cancelEdit">Cancel</button>
   </section>
@@ -224,8 +254,13 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
 <nav>
   <button data-v="today" class="on">Today</button>
   <button data-v="history">History</button>
-  <button data-v="exercises">Exercises</button>
+  <button data-v="exercises">Settings</button>
 </nav>
+<div class="veil hide" id="veil"><div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="askQ" aria-describedby="askP">
+  <b id="askQ"></b><p id="askP"></p>
+  <button class="big" id="askYes"></button>
+  <button class="plain" id="askNo">Cancel</button>
+</div></div>
 <div class="toast hide" id="toast"></div>
 
 <script>
@@ -233,7 +268,7 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
   var KEY = 'ptlog.v2';
   var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  var ROUND = ['1st', '2nd', '3rd'];
+  var ROUND = ['1st', '2nd', '3rd', '4th', '5th'], MAXT = ROUND.length;
 
   // Starter exercise list
   var STARTER = [
@@ -305,18 +340,25 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
     if (e.name === old[0]) e.name = x[0];
     if (e.how === old[1]) e.how = x[2];
   });
+  // deleted exercises wait in state.removed until he adds them back
+  if (!state.removed) state.removed = [];
+  function hasRef(ref) { return state.exercises.concat(state.removed).some(function (e) { return e.ref === ref; }); }
+  function starterEx(i) { var x = STARTER[i]; return { id: uid(), ref: refOf(i), name: x[0], dose: x[1], how: x[2], times: x[3] }; }
   if ((state.sv || 0) < STARTER_V) {
     STARTER.forEach(function (x, i) {
-      var ref = refOf(i);
-      if (!state.exercises.some(function (e) { return e.ref === ref; }))
-        state.exercises.push({ id: uid(), ref: ref, name: x[0], dose: x[1], how: x[2], times: x[3] });
+      if (!hasRef(refOf(i))) state.exercises.push(starterEx(i));
     });
     state.sv = STARTER_V;
   }
-  function planNow() { return state.exercises.map(function (e) { return { id: e.id, name: e.name, times: timesOf(e) }; }); }
+  // ones removed before the deleted list existed can be added back too
+  STARTER.forEach(function (x, i) { if (!hasRef(refOf(i))) state.removed.push(Object.assign(starterEx(i), { at: i })); });
+
+  // e.days = weekdays (0 = Sunday); missing means every day
+  function onDay(e, d) { return !e.days || e.days.indexOf(d.getDay()) >= 0; }
+  function planNow(d) { return state.exercises.filter(function (e) { return onDay(e, d); }).map(function (e) { return { id: e.id, name: e.name, times: timesOf(e) }; }); }
   function save() {
     var t = state.days[key(today())];
-    if (t) t.plan = planNow();   // today follows list edits; past days keep the list they had
+    if (t) t.plan = planNow(today());   // today follows list edits; past days keep the list they had
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Could not save on this phone.'); }
   }
 
@@ -327,7 +369,9 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
   function addDays(d, n) { var x = new Date(d); x.setDate(x.getDate()+n); return x; }
   function today() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
   function nice(d) { return MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(); }
-  function timesOf(e) { return Math.min(3, Math.max(1, e.times || 1)); }
+  function timesOf(e) { return Math.min(MAXT, Math.max(1, e.times || 1)); }
+  function timesText(t) { return t === 1 ? 'once a day' : t + ' times a day'; }
+  function daysText(e) { return e.days ? e.days.map(function (n) { return DAYS[n].slice(0,3); }).join(', ') : 'every day'; }
 
   var toastTimer;
   function toast(msg) {
@@ -347,7 +391,7 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
   }
   function dayRec(k, create) {
     var r = state.days[k];
-    if (!r && create) r = state.days[k] = { done: {}, pain: null, note: '', plan: planNow() };
+    if (!r && create) r = state.days[k] = { done: {}, pain: null, note: '', plan: planNow(fromKey(k)) };
     return r;
   }
   function cleanup(k) {
@@ -356,9 +400,20 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
     if (!Object.keys(r.done).length && r.pain == null && !r.note) delete state.days[k];
   }
   function inRound(r, id, n) { return !!(r && r.done[id] && r.done[id].r.indexOf(n) >= 0); }
-  function roundList(n) { return state.exercises.filter(function (e) { return timesOf(e) >= n; }); }
+  // a past day shows the list it had, including exercises deleted since
+  function dayList() {
+    var r = state.days[key(cur)];
+    if (key(cur) === key(today()) || !r || !r.plan) return state.exercises.filter(function (e) { return onDay(e, cur); });
+    var all = state.exercises.concat(state.removed);
+    return r.plan.map(function (p) {
+      var e = all.find(function (x) { return x.id === p.id; }) || { id: p.id, name: p.name, dose: '', how: '' };
+      return Object.assign({}, e, { times: p.times });
+    });
+  }
+  function dayEx(id) { return dayList().find(function (x) { return x.id === id; }); }
+  function roundList(n) { return dayList().filter(function (e) { return timesOf(e) >= n; }); }
   function roundDone(r, n) { return roundList(n).filter(function (e) { return inRound(r, e.id, n); }).length; }
-  function maxRounds() { return state.exercises.reduce(function (m, e) { return Math.max(m, timesOf(e)); }, 1); }
+  function maxRounds() { return dayList().reduce(function (m, e) { return Math.max(m, timesOf(e)); }, 1); }
 
   function renderToday() {
     syncToday();
@@ -379,7 +434,7 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
         ROUND[n-1] + ' round<small>' + (full ? '&#x2713; done' : d + ' of ' + t) + '</small></button>';
     }
     $('rounds').innerHTML = rb;
-    $('rounds').classList.toggle('hide', R < 2 || !state.exercises.length);
+    $('rounds').classList.toggle('hide', R < 2);
 
     var html = '';
     roundList(round).forEach(function (e) {
@@ -393,7 +448,8 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
         '<button class="box" data-id="' + e.id + '" aria-label="' + esc(e.name) + (on ? ', done' : ', not done') + '">' + (on ? '&#x2713;' : '') + '</button></div>';
     });
     $('exList').innerHTML = html;
-    $('noEx').classList.toggle('hide', state.exercises.length > 0);
+    $('noEx').classList.toggle('hide', dayList().length > 0);
+    $('noEx').innerHTML = state.exercises.length ? 'No exercises set for this day.' : 'No exercises yet. Tap <b>Settings</b> below to add them.';
     var dn = roundDone(r, round), tn = roundList(round).length;
     $('progress').textContent = tn ? (dn >= tn ? 'Round done. Nice work.' : dn + ' of ' + tn + ' done') : '';
 
@@ -415,7 +471,7 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
   });
   function toggle(id) {
     if (syncToday()) { renderToday(); toast('New day started.'); return false; }
-    var e = state.exercises.find(function (x) { return x.id === id; }); if (!e) return;
+    var e = dayEx(id); if (!e) return;
     var k = key(cur), r = dayRec(k, true);
     var rec = r.done[e.id] || (r.done[e.id] = { name: e.name, times: timesOf(e), r: [] });
     rec.name = e.name; rec.times = timesOf(e);
@@ -437,15 +493,17 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
     window.scrollTo(0, 0);
   }
   function renderHow() {
-    var e = state.exercises.find(function (x) { return x.id === howId; }); if (!e) return;
     syncToday();
+    var e = dayEx(howId); if (!e) { $('howBack').click(); return; }
     var g = e.ref && GUIDE[e.ref], r = dayRec(key(cur)), on = inRound(r, e.id, round);
     var past = key(cur) !== key(today());
+    var x0 = e.ref && STARTER[parseInt(e.ref, 10) - 1];
     var steps = g ? g : (e.how ? [e.how] : []);
     $('howBody').innerHTML =
       '<h1>' + esc(e.name) + '</h1>' +
       (g ? '<img class="howimg" src="img/' + e.ref + '.jpg" alt="Drawing of ' + esc(e.name) + '">' : '') +
-      '<p class="dose">' + esc(e.dose) + '</p>' +
+      '<p class="dose">' + esc(e.dose) + (e.dose ? ', ' : '') + timesText(timesOf(e)) + (e.days ? ' (' + daysText(e) + ')' : '') + '</p>' +
+      (x0 && (x0[1] !== e.dose || x0[3] !== timesOf(e)) ? '<p class="muted">Changed from: ' + esc(x0[1]) + ', ' + timesText(x0[3]) + '</p>' : '') +
       (steps.length ? '<ol class="steps">' + steps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>' : '');
     var label = (maxRounds() > 1 ? ROUND[round-1] + ' round' : 'the day') + (past ? ', ' + DAYS[cur.getDay()] + ' ' + (cur.getMonth()+1) + '/' + cur.getDate() : '');
     $('howDone').textContent = on ? '\u2713 Done for ' + label + ' (tap to undo)' : 'Mark done for ' + label;
@@ -477,7 +535,7 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
   function summary(k) {
     var r = state.days[k], d = fromKey(k);
     if (!r) return { d: d, empty: true };
-    var plan = r.plan || planNow(), ids = {}, rounds = [], skipped = [], R = 1;
+    var plan = r.plan || planNow(d), ids = {}, rounds = [], skipped = [], R = 1;
     plan.forEach(function (p) { ids[p.id] = 1; R = Math.max(R, p.times); });
     for (var n = 1; n <= R; n++) {
       var list = plan.filter(function (p) { return p.times >= n; });
@@ -485,7 +543,7 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
       rounds.push({ n: n, done: dn, total: list.length });
     }
     plan.forEach(function (p) { if (!r.done[p.id] || !r.done[p.id].r.length) skipped.push(p.name); });
-    var any = Object.keys(r.done).length > 0;
+    var any = plan.length > 0 && Object.keys(r.done).length > 0;
     return { d: d, rounds: rounds, skipped: any ? skipped : [], count: plan.length, any: any, pain: r.pain, note: r.note };
   }
   function roundsText(S, sep) {
@@ -566,20 +624,81 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
     showBox();
   }
 
-  // ---------- Exercises ----------
-  var editing = null;
+  // ---------- Settings ----------
+  var askDone = null, askFrom = null;
+  function ask(q, detail, yes, red, fn) {
+    askFrom = document.activeElement; askDone = fn;
+    $('askQ').textContent = q; $('askP').textContent = detail;
+    $('askYes').textContent = yes; $('askYes').classList.toggle('red', red);
+    $('veil').classList.remove('hide'); $('askNo').focus();
+  }
+  function closeAsk() { $('veil').classList.add('hide'); askDone = null; if (askFrom && askFrom.isConnected) askFrom.focus({ preventScroll: true }); }
+  $('askYes').onclick = function () { var fn = askDone; closeAsk(); if (fn) fn(); };
+  $('askNo').onclick = closeAsk;
+  $('veil').addEventListener('click', function (ev) { if (ev.target === this) closeAsk(); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('veil').classList.contains('hide')) closeAsk(); });
+
+  var editing = null, allT = 3, formDays = [];
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function renderAll() {
+    $('allTimes').textContent = cap(timesText(allT));
+    $('allLess').disabled = allT <= 1; $('allMore').disabled = allT >= MAXT;
+  }
+  $('allLess').onclick = function () { allT = Math.max(1, allT - 1); renderAll(); };
+  $('allMore').onclick = function () { allT = Math.min(MAXT, allT + 1); renderAll(); };
+  $('allSet').onclick = function () {
+    if (!state.exercises.length) return;
+    ask('Change all exercises?', 'Every exercise will be set to ' + timesText(allT) + '.', 'Change all', false, function () {
+      state.exercises.forEach(function (e) { e.times = allT; });
+      save(); resetForm(); renderExercises(); toast('Saved.');
+    });
+  };
+
   function renderExercises() {
     var html = '', L = state.exercises.length;
     state.exercises.forEach(function (e, i) {
-      var t = timesOf(e);
-      html += '<div class="erow"><div class="top"><b>' + esc(e.name) + '</b>' +
+      var t = timesOf(e), nm = esc(e.name);
+      html += '<div class="erow" id="row-' + e.id + '"><div class="top"><b>' + nm + '</b>' +
         '<button class="mini" data-up="' + i + '" aria-label="Move up"' + (i === 0 ? ' disabled style="opacity:.3"' : '') + '>&#x2191;</button>' +
         '<button class="mini" data-down="' + i + '" aria-label="Move down"' + (i === L-1 ? ' disabled style="opacity:.3"' : '') + '>&#x2193;</button></div>' +
-        '<div class="sub">' + esc(e.dose) + (e.dose ? ' &middot; ' : '') + (t === 1 ? 'once a day' : t + ' times a day') + '</div>' +
-        '<div class="row"><button class="plain" data-edit="' + e.id + '">Edit</button><button class="plain danger" data-del="' + e.id + '">Remove</button></div></div>';
+        '<div class="sub">' + esc(e.dose) + (e.dose ? ' &middot; ' : '') + daysText(e) + '</div>' +
+        '<div class="stepper"><button data-less="' + e.id + '" aria-label="' + nm + ', fewer times a day"' + (t <= 1 ? ' disabled' : '') + '>&#x2212;</button>' +
+        '<span>' + cap(timesText(t)) + '</span>' +
+        '<button data-more="' + e.id + '" aria-label="' + nm + ', more times a day"' + (t >= MAXT ? ' disabled' : '') + '>+</button></div>' +
+        '<div class="row"><button class="plain" data-edit="' + e.id + '">Edit</button><button class="plain danger" data-del="' + e.id + '">Delete</button></div></div>';
     });
-    $('exEdit').innerHTML = html;
+    $('exEdit').innerHTML = html || '<p class="muted">No exercises on your list.</p>';
+    var n = state.removed.length;
+    $('goneWrap').classList.toggle('hide', !n); $('goneJump').classList.toggle('hide', !n);
+    $('goneJump').textContent = 'Deleted exercises (' + n + ')';
+    $('goneList').innerHTML = state.removed.map(function (e) {
+      return '<div class="erow gone"><div><b>' + esc(e.name) + '</b><div class="sub">' + esc(e.dose) + '</div></div>' +
+        '<button class="plain" data-back="' + e.id + '" aria-label="Add back ' + esc(e.name) + '">Add back</button></div>';
+    }).join('');
   }
+  $('goneJump').onclick = function () { $('goneWrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  $('goneList').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-back]'); if (!b) return;
+    var e = state.removed.find(function (x) { return x.id === b.dataset.back; }); if (!e) return;
+    state.removed = state.removed.filter(function (x) { return x !== e; });
+    var at = e.at == null ? state.exercises.length : Math.min(e.at, state.exercises.length);
+    delete e.at;
+    state.exercises.splice(at, 0, e);
+    save(); renderExercises(); toast(e.name + ' is back on your list.');
+  });
+
+  function renderDays() {
+    $('fDays').innerHTML = DAYS.map(function (d, i) {
+      var on = formDays.indexOf(i) >= 0;
+      return '<button type="button" data-d="' + i + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '" aria-label="' + d + '">' + d.slice(0,3) + '</button>';
+    }).join('');
+  }
+  $('fDays').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    var n = +b.dataset.d, i = formDays.indexOf(n);
+    if (i >= 0) formDays.splice(i, 1); else formDays.push(n);
+    formDays.sort(); renderDays();
+  });
   function showHowField(on) {
     $('fHow').classList.toggle('hide', !on);
     document.querySelector('label[for=fHow]').classList.toggle('hide', !on);
@@ -587,41 +706,60 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
   function resetForm() {
     editing = null; showHowField(true);
     $('fName').value = ''; $('fDose').value = ''; $('fHow').value = ''; $('fTimes').value = '';
+    formDays = [0,1,2,3,4,5,6]; renderDays();
     $('formTitle').textContent = 'Add an exercise'; $('saveEx').textContent = 'Add exercise';
     $('cancelEdit').classList.add('hide');
   }
   $('exEdit').addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
     var list = state.exercises;
+    function byId(id) { return list.find(function (x) { return x.id === id; }); }
     if (b.dataset.up) { var i = +b.dataset.up; list.splice(i-1, 0, list.splice(i, 1)[0]); }
     else if (b.dataset.down) { var j = +b.dataset.down; list.splice(j+1, 0, list.splice(j, 1)[0]); }
+    else if (b.dataset.less || b.dataset.more) {
+      var s = byId(b.dataset.less || b.dataset.more);
+      s.times = Math.min(MAXT, Math.max(1, timesOf(s) + (b.dataset.more ? 1 : -1)));
+      if (editing === s.id) $('fTimes').value = s.times;
+    }
     else if (b.dataset.edit) {
-      var e = list.find(function (x) { return x.id === b.dataset.edit; });
+      var e = byId(b.dataset.edit);
       editing = e.id;
       $('fName').value = e.name; $('fDose').value = e.dose || ''; $('fHow').value = e.how || ''; $('fTimes').value = timesOf(e);
+      formDays = e.days ? e.days.slice() : [0,1,2,3,4,5,6]; renderDays();
       showHowField(!(e.ref && GUIDE[e.ref]));
       $('formTitle').textContent = 'Edit exercise'; $('saveEx').textContent = 'Save changes';
       $('cancelEdit').classList.remove('hide');
-      $('fName').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('formTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     else if (b.dataset.del) {
-      var d = list.find(function (x) { return x.id === b.dataset.del; });
-      if (!confirm('Remove "' + d.name + '"?')) return;
-      state.exercises = list.filter(function (x) { return x.id !== d.id; });
-      if (editing === d.id) resetForm();
+      var d = byId(b.dataset.del);
+      ask('Are you sure you want to delete this?', d.name + '. You can add it back later in Settings.', 'Delete', true, function () {
+        d.at = state.exercises.indexOf(d);
+        state.exercises = state.exercises.filter(function (x) { return x !== d; });
+        state.removed.push(d);
+        if (editing === d.id) resetForm();
+        save(); renderExercises(); toast('Deleted. Add it back under Deleted exercises.');
+      });
+      return;
     }
     save(); renderExercises();
   });
+  function backToRow(id) { var r = id && $('row-' + id); if (r) r.scrollIntoView({ block: 'center' }); }
   $('saveEx').onclick = function () {
-    var name = $('fName').value.trim();
+    var name = $('fName').value.trim(), was = editing;
     if (!name) { toast('Type a name first.'); $('fName').focus(); return; }
-    var data = { name: name, dose: $('fDose').value.trim(), how: $('fHow').value.trim(), times: (function (v) { return isNaN(v) ? 3 : Math.min(3, Math.max(1, v)); })(parseInt($('fTimes').value, 10)) };
-    if (editing) { Object.assign(state.exercises.find(function (x) { return x.id === editing; }), data); toast('Saved.'); }
+    if (!formDays.length) { toast('Pick at least one day.'); return; }
+    var data = { name: name, dose: $('fDose').value.trim(), how: $('fHow').value.trim(), times: (function (v) { return isNaN(v) ? 3 : Math.min(MAXT, Math.max(1, v)); })(parseInt($('fTimes').value, 10)) };
+    if (formDays.length < 7) data.days = formDays.slice();
+    if (editing) {
+      var e = state.exercises.find(function (x) { return x.id === editing; });
+      delete e.days; Object.assign(e, data); toast('Saved.');
+    }
     else { data.id = uid(); state.exercises.push(data); toast('Added.'); }
-    save(); resetForm(); renderExercises();
+    save(); resetForm(); renderExercises(); backToRow(was);
   };
-  $('cancelEdit').onclick = resetForm;
+  $('cancelEdit').onclick = function () { var was = editing; resetForm(); backToRow(was); };
 
   // ---------- Nav ----------
   function show(v) {
@@ -630,11 +768,13 @@ nav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
     document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
     if (v === 'today') renderToday();
     if (v === 'history') renderHistory();
-    if (v === 'exercises') { resetForm(); renderExercises(); }
+    if (v === 'exercises') { resetForm(); renderAll(); renderExercises(); }
     window.scrollTo(0, 0);
   }
   document.querySelector('nav').addEventListener('click', function (ev) {
-    var b = ev.target.closest('button'); if (b) show(b.dataset.v);
+    var b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.v === 'today' && key(cur) !== key(today())) { cur = today(); round = null; follow = true; }
+    show(b.dataset.v);
   });
   function refreshDay() {
     if (!syncToday()) return;
